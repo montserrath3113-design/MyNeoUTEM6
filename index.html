@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyNeoUTEM - Pomodoro Edition Avanzada</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Se incluye Lucide para iconos de cerrar/borrar/etc. -->
+    <script type="module">
+        import { createIcons, X, Trash2, CheckCircle, Clock } from 'https://unpkg.com/lucide@latest/dist/esm/lucide.js';
+        document.addEventListener('DOMContentLoaded', () => {
+            createIcons({ icons: { X, Trash2, CheckCircle, Clock } });
+        });
+    </script>
+
+    <style>
+        /* Variables y Reset Básico */
+        :root {
+            --color-theme: 255, 100, 218; /* Magenta Neón (Original) */
+            --color-bg-dark: #0F0F1A;
+            --color-bg-light: #1A1A2E;
+            --color-text: #E0E0FF;
+            --color-accent: rgb(var(--color-theme));
+            --color-danger: #FF4A4A;
+            --color-success: #70FF8A;
+            --font-display: 'Orbitron', sans-serif;
+            --font-body: 'Poppins', sans-serif;
+            --neon-shadow: 0 0 10px rgba(var(--color-theme), 0.8), 0 0 5px rgba(var(--color-theme), 0.6);
+            --border-radius: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font-body);
+            color: var(--color-text);
+            background-color: var(--color-bg-dark);
+            min-height: 100vh;
+            padding: 2rem;
+            transition: background-color 0.3s;
+        }
+
+        /* Layout Grid */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            gap: 20px;
+            grid-template-columns: 2fr 1fr; /* Sidebar y Contenido */
+        }
+        .main-content {
+            display: grid;
+            gap: 20px;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto auto auto;
+        }
+
+        /* Componentes de Panel (Fondo brillante y borde) */
+        .panel {
+            background-color: var(--color-bg-light);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: 0 0 0 1px rgba(var(--color-theme), 0.2), 0 4px 12px rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(var(--color-theme), 0.1);
+        }
+
+        h2 {
+            font-family: var(--font-display);
+            color: var(--color-accent);
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid rgba(var(--color-theme), 0.5);
+            text-shadow: 0 0 5px rgba(var(--color-theme), 0.5);
+        }
+
+        /* Botones */
+        .btn {
+            font-family: var(--font-body);
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn-primary {
+            background-color: var(--color-accent);
+            color: var(--color-bg-dark);
+            box-shadow: 0 0 8px rgba(var(--color-theme), 0.6);
+        }
+        .btn-primary:hover {
+            opacity: 0.9;
+            box-shadow: 0 0 15px rgba(var(--color-theme), 0.9);
+            transform: translateY(-1px);
+        }
+        .btn-danger {
+            background-color: var(--color-danger);
+            color: var(--color-text);
+            box-shadow: 0 0 8px rgba(255, 74, 74, 0.6);
+        }
+        .btn-danger:hover {
+            opacity: 0.9;
+            box-shadow: 0 0 15px rgba(255, 74, 74, 0.9);
+            transform: translateY(-1px);
+        }
+        .btn-icon {
+            background: none;
+            border: none;
+            color: var(--color-text);
+            padding: 0.2rem;
+            cursor: pointer;
+        }
+        .btn-icon:hover { color: var(--color-accent); }
+
+        /* Estilos de Lista de Tareas/Metas */
+        ul { list-style: none; }
+        li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            border-left: 4px solid var(--color-accent);
+            box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.3);
+        }
+        .task-content { flex-grow: 1; }
+        .task-title { font-weight: 600; }
+        .task-actions, .goal-actions { display: flex; align-items: center; gap: 0.5rem;}
+        
+        /* Tarea completada */
+        .task-completed {
+            text-decoration: line-through;
+            opacity: 0.6;
+            border-left-color: var(--color-success) !important;
+        }
+
+        /* Pomodoro */
+        #pomodoro-timer {
+            font-family: var(--font-display);
+            font-size: 5rem;
+            text-align: center;
+            color: var(--color-accent);
+            text-shadow: var(--neon-shadow);
+            margin: 1rem 0;
+            letter-spacing: 3px;
+        }
+        #pomodoro-controls {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        #pomodoro-status {
+            text-align: center;
+            color: var(--color-accent);
+            font-weight: 600;
+            min-height: 1.5em;
+        }
+        
+        /* Barra de Progreso */
+        .progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            margin-top: 5px;
+        }
+        .progress-bar {
+            height: 100%;
+            background-color: var(--color-success);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 5px var(--color-success);
+        }
+        .goal-input-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .goal-progress-input {
+            width: 70px;
+            padding: 0.3rem;
+            text-align: right;
+            background-color: var(--color-bg-dark);
+            border: 1px solid var(--color-accent);
+            border-radius: 4px;
+            color: var(--color-text);
+        }
+        
+        /* Sidebar/Widgets (derecha) */
+        .sidebar-widgets {
+            display: grid;
+            gap: 20px;
+            grid-auto-rows: minmax(min-content, max-content);
+        }
+        
+        /* Estilos del Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none; /* Se controla con JS */
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: var(--color-bg-light);
+            border-radius: 10px;
+            padding: 25px;
+            max-width: 450px;
+            width: 90%;
+            box-shadow: 0 0 20px rgba(var(--color-theme), 0.6);
+            border: 1px solid var(--color-accent);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .modal-header h3 {
+            color: var(--color-accent);
+            font-family: var(--font-display);
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--color-accent);
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid rgba(var(--color-theme), 0.5);
+            background: var(--color-bg-dark);
+            color: var(--color-text);
+            border-radius: 4px;
+        }
+        .modal-footer {
+            text-align: right;
+            margin-top: 20px;
+        }
+
+        /* Energía UTEM */
+        #energy-display {
+            font-family: var(--font-display);
+            font-size: 2rem;
+            text-align: center;
+            color: var(--color-success);
+            text-shadow: 0 0 10px var(--color-success);
+            padding: 1rem 0;
+        }
+
+        /* Responsive */
+        @media (max-width: 992px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            #pomodoro-timer { font-size: 4rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header style="text-align: center; margin-bottom: 2rem;">
+        <!-- Se añadió la bienvenida original -->
+        <h1 style="color: var(--color-text); margin-bottom: 0.5rem; font-size: 2.5rem;">
+            👋 Bienvenido a MyNeoUTEM
+        </h1>
+        <p style="color: rgba(var(--color-theme), 0.8);">Organiza tu tiempo, tus metas y tu energía. El futuro empieza ahora.</p>
+        <!-- Título principal de la consola -->
+        <h1 style="font-family: var(--font-display); color: var(--color-accent); text-shadow: 0 0 15px rgba(var(--color-theme), 0.8); font-size: 2rem; margin-top: 1.5rem;">
+            // MyNeoUTEM // CYBERDESK
+        </h1>
+    </header>
+
+    <div class="container">
+
+        <!-- Contenido Principal (Tareas, Metas, Pomodoro) -->
+        <div class="main-content">
+            
+            <!-- 1. Gestor de Tareas -->
+            <section id="tasks-panel" class="panel" style="grid-column: 1 / 3;">
+                <h2>GESTIÓN DE TAREAS PENDIENTES</h2>
+                <button id="add-task-btn" class="btn btn-primary" style="margin-bottom: 1rem;">+ Añadir Tarea</button>
+                <ul id="task-list">
+                    <!-- Tareas se renderizan aquí -->
+                </ul>
+            </section>
+
+            <!-- 2. Metas Semanales -->
+            <section id="goals-panel" class="panel">
+                <h2>METAS SEMANALES</h2>
+                <button id="add-goal-btn" class="btn btn-primary" style="margin-bottom: 1rem;">+ Añadir Meta (Máx. 3)</button>
+                <ul id="goal-list">
+                    <!-- Metas se renderizan aquí -->
+                </ul>
+            </section>
+            
+            <!-- 3. Modo Enfoque (Pomodoro) -->
+            <section id="focus-panel" class="panel">
+                <h2>MODO ENFOQUE :: POMODORO</h2>
+                
+                <div id="pomodoro-timer">25:00</div>
+                <div id="pomodoro-status">¡Listo para enfocar!</div>
+                
+                <div id="pomodoro-controls">
+                    <button id="pomodoro-start-btn" class="btn btn-primary">▶ Iniciar</button>
+                    <!-- El botón de pausa se muestra/oculta con JS -->
+                    <button id="pomodoro-pause-btn" class="btn btn-primary" style="display: none;">❚❚ Pausar</button>
+                    <button id="pomodoro-reset-btn" class="btn btn-danger">⟳ Reiniciar</button>
+                </div>
+                <p style="text-align: center; margin-top: 1rem; color: #aaa;">Sesiones de hoy: <span id="sessions-today">0</span></p>
+            </section>
+
+        </div>
+
+        <!-- Columna de Widgets (Sidebar Derecha) -->
+        <div class="sidebar-widgets">
+            
+            <!-- 4. Progreso General -->
+            <section class="panel">
+                <h2>PROGRESO GENERAL</h2>
+                <div style="text-align: center; padding: 1rem;">
+                    <div id="productivity-display" style="font-family: var(--font-display); font-size: 2.5rem; color: var(--color-success);">0%</div>
+                    <p>Productividad</p>
+                    <div class="progress-bar-container" style="margin-top: 1rem; height: 10px;">
+                        <div id="overall-progress-bar" class="progress-bar" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- 5. Energía UTEM -->
+            <section class="panel">
+                <h2>ENERGÍA UTEM</h2>
+                <div id="energy-display">OPTIMIZADA (95%)</div>
+                <p style="text-align: center; font-size: 0.8rem; color: #999;">Esta métrica se basa en tu consistencia.</p>
+            </section>
+
+            <!-- 6. Neo Asistente -->
+            <section class="panel">
+                <h2>NEO ASISTENTE</h2>
+                <div id="assistant-output" style="min-height: 100px; color: #ccc; border-left: 2px solid #333; padding-left: 10px;">
+                    *Cargando módulo de asistencia...*
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Modal para Tareas/Metas/Confirmación (Unificado) -->
+    <div id="unified-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Título del Modal</h3>
+                <button class="btn-icon" id="modal-close-btn" aria-label="Cerrar">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+                </button>
+            </div>
+            <div id="modal-body">
+                <!-- Contenido dinámico (formularios o mensajes) -->
+            </div>
+            <div id="modal-footer" class="modal-footer">
+                <!-- Botones de acción dinámicos -->
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            /* ------------------------------- */
+            /* --- 1. Selectores DOM & Const --*/
+            /* ------------------------------- */
+            
+            // DOM General
+            const taskList = document.getElementById('task-list');
+            const goalList = document.getElementById('goal-list');
+            const addTaskBtn = document.getElementById('add-task-btn');
+            const addGoalBtn = document.getElementById('add-goal-btn');
+            const sessionsTodayDisplay = document.getElementById('sessions-today');
+
+            // DOM Pomodoro
+            const pomodoroTimer = document.getElementById('pomodoro-timer');
+            const pomodoroStatus = document.getElementById('pomodoro-status');
+            const pomodoroStartBtn = document.getElementById('pomodoro-start-btn');
+            const pomodoroPauseBtn = document.getElementById('pomodoro-pause-btn');
+            const pomodoroResetBtn = document.getElementById('pomodoro-reset-btn');
+
+            // DOM Modal
+            const modal = document.getElementById('unified-modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalBody = document.getElementById('modal-body');
+            const modalFooter = document.getElementById('modal-footer');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+
+            // Constantes de Tiempo
+            const WORK_TIME = 25 * 60; // 25 min
+            const BREAK_TIME = 5 * 60; // 5 min
+            const MAX_GOALS = 3;
+
+            /* ------------------------------- */
+            /* --- 2. Estado y Persistencia (Local Storage) -- */
+            /* ------------------------------- */
+
+            let state = {
+                tasks: [],
+                goals: [],
+                sessionsToday: 0
+            };
+            
+            // Variables de estado del temporizador
+            let pomodoroInterval;
+            let timeLeft = WORK_TIME;
+            let currentMode = 'work'; // 'work' o 'break'
+            let isPaused = true;
+
+            function loadState() {
+                const savedTasks = localStorage.getItem('myNeoUtemTasks');
+                const savedGoals = localStorage.getItem('myNeoUtemGoals');
+                const savedPomodoroState = localStorage.getItem('myNeoUtemPomodoro');
+                const savedSessions = localStorage.getItem('myNeoUtemSessionsToday');
+
+                if (savedTasks) state.tasks = JSON.parse(savedTasks);
+                if (savedGoals) state.goals = JSON.parse(savedGoals);
+                if (savedSessions) state.sessionsToday = parseInt(savedSessions, 10);
+                
+                if (savedPomodoroState) {
+                    const pomodoroState = JSON.parse(savedPomodoroState);
+                    timeLeft = pomodoroState.timeLeft;
+                    currentMode = pomodoroState.currentMode;
+                    isPaused = true; // Forzar pausado al cargar para evitar inicio automático
+                }
+            }
+
+            function saveState() {
+                localStorage.setItem('myNeoUtemTasks', JSON.stringify(state.tasks));
+                localStorage.setItem('myNeoUtemGoals', JSON.stringify(state.goals));
+                localStorage.setItem('myNeoUtemSessionsToday', state.sessionsToday);
+                localStorage.setItem('myNeoUtemPomodoro', JSON.stringify({ timeLeft, currentMode }));
+            }
+
+
+            /* ------------------------------- */
+            /* --- 3. Modal Genérico --------- */
+            /* ------------------------------- */
+
+            function showModal(title, bodyHtml, footerHtml) {
+                modalTitle.textContent = title;
+                modalBody.innerHTML = bodyHtml;
+                modalFooter.innerHTML = footerHtml;
+                modal.style.display = 'flex';
+                // Para re-renderizar los iconos Lucide si es necesario
+                try {
+                    // Re-renderizar iconos en el contenido del modal
+                    if (window.lucide) {
+                        window.lucide.createIcons();
+                    }
+                } catch (e) { console.error('Lucide error:', e); }
+            }
+
+            function closeModal() {
+                modal.style.display = 'none';
+            }
+
+            modalCloseBtn.addEventListener('click', closeModal);
+            window.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+
+            /* ------------------------------- */
+            /* --- 4. Renderizado ------------ */
+            /* ------------------------------- */
+
+            function renderTasks() {
+                taskList.innerHTML = '';
+                if (state.tasks.length === 0) {
+                    taskList.innerHTML = '<li style="justify-content: center; border-left: none; opacity: 0.7;">[LOG] :: Sin tareas pendientes registradas.</li>';
+                }
+
+                state.tasks.forEach(task => {
+                    const li = document.createElement('li');
+                    li.dataset.id = task.id;
+                    li.classList.toggle('task-completed', task.completed);
+                    
+                    // Prioridad visual
+                    let priorityColor = '#999';
+                    if (task.priority === 'Media') priorityColor = '#F39C12';
+                    if (task.priority === 'Alta') priorityColor = 'var(--color-danger)';
+
+                    li.style.borderLeftColor = priorityColor;
+                    
+                    li.innerHTML = `
+                        <div class="task-content">
+                            <div class="task-title">${task.title} <span style="font-size: 0.75rem; color: ${priorityColor}; margin-left: 10px;">[${task.priority}]</span></div>
+                            <small style="opacity: 0.8;">Fecha: ${task.dueDate} | Descripción: ${task.description || 'N/A'}</small>
+                        </div>
+                        <div class="task-actions">
+                            <button class="btn-icon task-toggle" title="Completar/Reactivar" style="color: ${task.completed ? 'var(--color-success)' : 'var(--color-accent)'}">
+                                <i data-lucide="check-circle" style="width: 20px;"></i>
+                            </button>
+                            <!-- BOTÓN DE BORRAR TAREA (NUEVA FUNCIONALIDAD) -->
+                            <button class="btn-icon task-delete" title="Borrar Tarea" style="color: var(--color-danger);">
+                                <i data-lucide="trash-2" style="width: 20px;"></i>
+                            </button>
+                        </div>
+                    `;
+                    taskList.appendChild(li);
+                });
+            }
+
+            function renderGoals() {
+                goalList.innerHTML = '';
+                if (state.goals.length === 0) {
+                    goalList.innerHTML = '<li style="justify-content: center; border-left: none; opacity: 0.7;">[LOG] :: Sin metas semanales.</li>';
+                }
+                
+                state.goals.forEach(goal => {
+                    const li = document.createElement('li');
+                    li.dataset.id = goal.id;
+                    const progressStyle = `width: ${goal.progress}%`;
+
+                    li.innerHTML = `
+                        <div class="task-content">
+                            <div class="task-title">${goal.emoji || '🎯'} ${goal.title}</div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="${progressStyle}"></div>
+                            </div>
+                            <div class="goal-input-group">
+                                <input type="range" class="goal-progress-range" min="0" max="100" value="${goal.progress}" data-id="${goal.id}" style="width: 100px;">
+                                <input type="number" class="goal-progress-input" min="0" max="100" value="${goal.progress}" data-id="${goal.id}">
+                                <span>%</span>
+                            </div>
+                        </div>
+                        <div class="goal-actions">
+                            <!-- BOTÓN DE BORRAR META (NUEVA FUNCIONALIDAD) -->
+                            <button class="btn-icon goal-delete" title="Borrar Meta" style="color: var(--color-danger);">
+                                <i data-lucide="trash-2" style="width: 20px;"></i>
+                            </button>
+                        </div>
+                    `;
+                    goalList.appendChild(li);
+                });
+            }
+            
+            function updateOverallProgress() {
+                const totalItems = state.tasks.length + state.goals.length;
+                if (totalItems === 0) {
+                    document.getElementById('overall-progress-bar').style.width = '0%';
+                    document.getElementById('productivity-display').textContent = '0%';
+                    return;
+                }
+                
+                const completedTasks = state.tasks.filter(t => t.completed).length;
+                const totalGoalProgress = state.goals.reduce((sum, goal) => sum + goal.progress, 0);
+                const maxGoalProgress = state.goals.length * 100;
+                
+                // Ponderar: 50% tareas, 50% metas.
+                const taskWeight = state.tasks.length > 0 ? (completedTasks / state.tasks.length) * 50 : 0;
+                const goalWeight = state.goals.length > 0 ? (totalGoalProgress / maxGoalProgress) * 50 : 0;
+                
+                const productivity = Math.round(taskWeight + goalWeight);
+
+                document.getElementById('overall-progress-bar').style.width = `${productivity}%`;
+                document.getElementById('productivity-display').textContent = `${productivity}%`;
+            }
+
+            function renderAll() {
+                renderTasks();
+                renderGoals();
+                updateOverallProgress();
+                sessionsTodayDisplay.textContent = state.sessionsToday;
+                // Energía (Siempre en "OPTIMIZADA (95%)" para replicar la original)
+                document.getElementById('energy-display').textContent = 'OPTIMIZADA (95%)';
+                // Aseguramos que los íconos se dibujen correctamente
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }
+
+
+            /* ------------------------------- */
+            /* --- 5. Tareas y Metas Lógica -- */
+            /* ------------------------------- */
+
+            // Abre el modal para añadir Tarea
+            addTaskBtn.addEventListener('click', () => {
+                const body = `
+                    <div class="form-group">
+                        <label for="task-title-input">Título</label>
+                        <input type="text" id="task-title-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="task-desc-input">Descripción (Opcional)</label>
+                        <textarea id="task-desc-input"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="task-date-input">Fecha Límite</label>
+                        <input type="date" id="task-date-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="task-priority-input">Prioridad</label>
+                        <select id="task-priority-input">
+                            <option value="Baja">Baja</option>
+                            <option value="Media">Media</option>
+                            <option value="Alta">Alta</option>
+                        </select>
+                    </div>
+                `;
+                const footer = `<button class="btn btn-primary" id="save-task-btn">GUARDAR TAREA</button>`;
+                showModal('NUEVO REGISTRO :: TAREA PENDIENTE', body, footer);
+
+                document.getElementById('save-task-btn').onclick = () => {
+                    const title = document.getElementById('task-title-input').value.trim();
+                    const description = document.getElementById('task-desc-input').value.trim();
+                    const dueDate = document.getElementById('task-date-input').value;
+                    const priority = document.getElementById('task-priority-input').value;
+
+                    if (title && dueDate) {
+                        const newTask = {
+                            id: Date.now().toString(),
+                            title,
+                            description,
+                            dueDate,
+                            priority,
+                            completed: false
+                        };
+                        state.tasks.push(newTask);
+                        saveState();
+                        renderAll();
+                        closeModal();
+                    } else {
+                        // Usar el modal para mensajes de error, no alert()
+                        showModal('ERROR DE ENTRADA', '<p style="color: var(--color-danger);">Por favor, rellena el Título y la Fecha Límite.</p>', `<button class="btn btn-primary" onclick="closeModal()">OK</button>`);
+                    }
+                };
+            });
+
+            // Abre el modal para añadir Meta
+            addGoalBtn.addEventListener('click', () => {
+                if (state.goals.length >= MAX_GOALS) {
+                    showModal('LÍMITE ALCANZADO', '<p style="color: var(--color-danger);">Ya tienes el máximo de metas (3). Por favor, elimina una para añadir otra.</p>', `<button class="btn btn-primary" onclick="closeModal()">Cerrar</button>`);
+                    return;
+                }
+                
+                const body = `
+                    <div class="form-group">
+                        <label for="goal-title-input">Título de la Meta</label>
+                        <input type="text" id="goal-title-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="goal-emoji-input">Emoji (Opcional)</label>
+                        <input type="text" id="goal-emoji-input" maxlength="2">
+                    </div>
+                `;
+                const footer = `<button class="btn btn-primary" id="save-goal-btn">GUARDAR META</button>`;
+                showModal('NUEVO REGISTRO :: META SEMANAL', body, footer);
+
+                document.getElementById('save-goal-btn').onclick = () => {
+                    const title = document.getElementById('goal-title-input').value.trim();
+                    const emoji = document.getElementById('goal-emoji-input').value.trim();
+
+                    if (title) {
+                        const newGoal = {
+                            id: Date.now().toString(),
+                            title,
+                            emoji,
+                            progress: 0
+                        };
+                        state.goals.push(newGoal);
+                        saveState();
+                        renderAll();
+                        closeModal();
+                    } else {
+                        showModal('ERROR DE ENTRADA', '<p style="color: var(--color-danger);">Por favor, rellena el Título de la Meta.</p>', `<button class="btn btn-primary" onclick="closeModal()">OK</button>`);
+                    }
+                };
+            });
+            
+            // Toggle Completar, Borrar Tarea
+            taskList.addEventListener('click', (e) => {
+                const li = e.target.closest('li');
+                if (!li) return;
+                const id = li.dataset.id;
+                
+                // Toggle Completar
+                if (e.target.closest('.task-toggle')) {
+                    const task = state.tasks.find(t => t.id === id);
+                    if (task) {
+                        task.completed = !task.completed;
+                        saveState();
+                        renderAll();
+                    }
+                }
+                
+                // FUNCIONALIDAD: BORRAR TAREA
+                if (e.target.closest('.task-delete')) {
+                    const taskTitle = li.querySelector('.task-title').firstChild.textContent.trim();
+                    const body = `<p style="color: var(--color-danger);">¿Confirma la eliminación de la tarea "${taskTitle}"? Esta acción no se puede deshacer.</p>`;
+                    const footer = `<button class="btn btn-danger" id="confirm-delete-task">ELIMINAR</button><button class="btn btn-secondary" onclick="closeModal()" style="margin-left: 10px; background-color: #555; color: #fff;">CANCELAR</button>`;
+                    
+                    showModal('ADVERTENCIA DE SEGURIDAD', body, footer);
+                    
+                    document.getElementById('confirm-delete-task').onclick = () => {
+                        state.tasks = state.tasks.filter(t => t.id !== id);
+                        saveState();
+                        renderAll();
+                        closeModal();
+                    };
+                }
+            });
+
+            // Borrar Meta, Actualizar Progreso de Meta
+            goalList.addEventListener('click', (e) => {
+                if (e.target.closest('.goal-delete')) {
+                    const li = e.target.closest('li');
+                    const id = li.dataset.id;
+                    const goalTitle = li.querySelector('.task-title').textContent.trim().substring(2).trim(); // Quitar emoji inicial
+
+                    // FUNCIONALIDAD: BORRAR META
+                    const body = `<p style="color: var(--color-danger);">¿Confirma la eliminación de la meta "${goalTitle}"? Esta acción no se puede deshacer.</p>`;
+                    const footer = `<button class="btn btn-danger" id="confirm-delete-goal">ELIMINAR</button><button class="btn btn-secondary" onclick="closeModal()" style="margin-left: 10px; background-color: #555; color: #fff;">CANCELAR</button>`;
+                    
+                    showModal('ADVERTENCIA DE SEGURIDAD', body, footer);
+                    
+                    document.getElementById('confirm-delete-goal').onclick = () => {
+                        state.goals = state.goals.filter(g => g.id !== id);
+                        saveState();
+                        renderAll();
+                        closeModal();
+                    };
+                }
+            });
+
+            goalList.addEventListener('input', (e) => {
+                const target = e.target;
+                if (target.classList.contains('goal-progress-range') || target.classList.contains('goal-progress-input')) {
+                    const id = target.dataset.id;
+                    let newProgress = parseInt(target.value, 10);
+                    newProgress = Math.max(0, Math.min(100, newProgress));
+
+                    const goal = state.goals.find(g => g.id === id);
+                    if (goal) {
+                        goal.progress = newProgress;
+                        
+                        // Sincronizar los dos inputs y barra
+                        const li = target.closest('li');
+                        li.querySelector('.goal-progress-range').value = newProgress;
+                        li.querySelector('.goal-progress-input').value = newProgress;
+                        li.querySelector('.progress-bar').style.width = `${newProgress}%`;
+                        
+                        saveState();
+                        updateOverallProgress();
+                    }
+                }
+            });
+
+
+            /* ------------------------------- */
+            /* --- 6. Lógica Pomodoro (FIXED) --*/
+            /* ------------------------------- */
+
+            function updateTimerDisplay() {
+                const minutes = Math.floor(timeLeft / 60);
+                const seconds = timeLeft % 60;
+                pomodoroTimer.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+
+            function updatePomodoroControls() {
+                if (isPaused) {
+                    // Si está pausado, solo se ve Iniciar/Reanudar
+                    pomodoroStartBtn.style.display = 'inline-flex';
+                    pomodoroPauseBtn.style.display = 'none';
+                    
+                    const timeIsFull = timeLeft === (currentMode === 'work' ? WORK_TIME : BREAK_TIME);
+                    pomodoroStartBtn.textContent = timeIsFull ? '▶ Iniciar' : '▶ Reanudar';
+                } else {
+                    // Si está corriendo, solo se ve Pausar
+                    pomodoroStartBtn.style.display = 'none';
+                    pomodoroPauseBtn.style.display = 'inline-flex';
+                }
+                saveState();
+            }
+
+            function startTimer() {
+                if (!isPaused) return;
+                isPaused = false;
+                
+                pomodoroStatus.textContent = currentMode === 'work' ? "¡Concentración Activa!" : "¡Tiempo de Descanso!";
+                
+                if (pomodoroInterval) clearInterval(pomodoroInterval); 
+
+                pomodoroInterval = setInterval(pomodoroTick, 1000); 
+                
+                updatePomodoroControls();
+            }
+
+            // FUNCIONALIDAD: PAUSAR POMODORO
+            function pauseTimer() {
+                if (isPaused) return; 
+                isPaused = true;
+                
+                clearInterval(pomodoroInterval); 
+                
+                pomodoroStatus.textContent = currentMode === 'work' ? "Enfoque Pausado..." : "Descanso Pausado...";
+                
+                updatePomodoroControls();
+            }
+
+            function resetTimer() {
+                pauseTimer(); 
+
+                isPaused = true;
+                currentMode = 'work';
+                timeLeft = WORK_TIME;
+                
+                updateTimerDisplay();
+                pomodoroStatus.textContent = "¡Listo para enfocar!";
+                
+                updatePomodoroControls();
+            }
+
+            function pomodoroTick() {
+                timeLeft--;
+                updateTimerDisplay();
+
+                if (timeLeft < 0) {
+                    clearInterval(pomodoroInterval);
+                    
+                    let message, nextMode, nextTime, btnText;
+                    
+                    if (currentMode === 'work') {
+                        state.sessionsToday++;
+                        localStorage.setItem('myNeoUtemSessionsToday', state.sessionsToday);
+                        sessionsTodayDisplay.textContent = state.sessionsToday;
+
+                        nextMode = 'break';
+                        nextTime = BREAK_TIME;
+                        message = '¡SESIÓN TERMINADA! Tómate un descanso de 5 minutos.';
+                        btnText = 'INICIAR DESCANSO';
+                        
+                    } else { 
+                        nextMode = 'work';
+                        nextTime = WORK_TIME;
+                        message = '¡DESCANSO FINALIZADO! Vuelve al enfoque (25 minutos).';
+                        btnText = 'INICIAR ENFOQUE';
+                    }
+                    
+                    // Mostrar modal de alerta
+                    const body = `<p style="color: var(--color-accent);">${message}</p>`;
+                    const footer = `<button class="btn btn-primary" id="start-next-session">${btnText}</button>`;
+                    showModal('ALERTA DE TIEMPO', body, footer);
+                    
+                    document.getElementById('start-next-session').addEventListener('click', () => {
+                        closeModal();
+                        currentMode = nextMode;
+                        timeLeft = nextTime;
+                        isPaused = true; // Aseguramos que se inicie correctamente
+                        startTimer();
+                    });
+
+                    // Resetear el estado de pausa/inicio para la nueva sesión
+                    isPaused = true; 
+                    updateTimerDisplay();
+                    updatePomodoroControls();
+                }
+            }
+
+            // Eventos Pomodoro
+            pomodoroStartBtn.addEventListener('click', startTimer);
+            pomodoroPauseBtn.addEventListener('click', pauseTimer); // Nuevo evento de pausa
+            pomodoroResetBtn.addEventListener('click', resetTimer);
+
+
+            /* ------------------------------- */
+            /* --- 7. Inicialización --------- */
+            /* ------------------------------- */
+            
+            window.closeModal = closeModal; // Exponer para onclick en el modal
+            
+            function init() {
+                loadState();
+                renderAll();
+                
+                // Asegurar que el temporizador refleje el estado cargado
+                if (timeLeft === 0) {
+                    resetTimer();
+                } else {
+                    updateTimerDisplay();
+                    updatePomodoroControls();
+                    pomodoroStatus.textContent = currentMode === 'work' ? "¡Listo para enfocar!" : "Listo para Descanso.";
+                }
+            }
+
+            init();
+        });
+    </script>
+
+</body>
+</html>
